@@ -1,12 +1,14 @@
 function selectElement(campo, tipo) {
     let columna = document.getElementById(campo);
     let columnaPhp = document.getElementById(campo + "_php");
+    let columnaSql = document.getElementById(campo + "_sql");
     let campoSeleccionado = document.getElementById(campo + "Tr");
     let inputSeleccionado = document.getElementById(campo + tipo);
     let checkBootstrap = document.getElementById("bootstrap");
     let classBootstrap, classBootstrapCheck, classBootstrapRange, classBootstrapColor, classBootstrapBtn;
 
-    clearElement(campo)
+    clearElement(campo);
+    
     if (checkBootstrap.checked === true) {
         classBootstrap = "class='form-control text-primary' ";
         classBootstrapCheck = "class='form-check-input' ";
@@ -20,12 +22,11 @@ function selectElement(campo, tipo) {
         classBootstrapColor = "";
         classBootstrapBtn = "";
     }
-    campoSeleccionado.classList.toggle("border");
-    campoSeleccionado.classList.toggle("border-danger");
-    campoSeleccionado.classList.toggle("border-2");
-    inputSeleccionado.classList.toggle("text-primary");
-    inputSeleccionado.classList.toggle("fw-bold");
 
+    campoSeleccionado.classList.add("border", "border-danger", "border-2");
+    inputSeleccionado.classList.add("text-primary", "fw-bold");
+
+    let inputTag = "";
     switch (tipo) {
         case 'text':
             inputTag = `&lt;input type='text' ${classBootstrap} id='${campo}' name='${campo}' value = '${campo}' placeholder='${campo}' title='${campo}'&gt;`
@@ -75,25 +76,138 @@ function selectElement(campo, tipo) {
         default:
             inputTag = "";
     }
+    
     columna.innerHTML = inputTag;
     columnaPhp.innerHTML = `$${campo} = $_POST["${campo}"];`;
+    columnaSql.innerHTML = campo; // Guardamos el nombre del campo para el SQL
+
+    actualizarSqlFull();
 }
 
 function clearElement(campo) {
     const inputLink = ["text", "number", "hidden", "password", "checkbox", "radio", "date", "file", "range", "color", "button", "select", "textarea"];
-    let inputLinkLen = inputLink.length;
     let columna = document.getElementById(campo);
     let columnaPhp = document.getElementById(campo + "_php");
+    let columnaSql = document.getElementById(campo + "_sql");
     let campoSeleccionado = document.getElementById(campo + "Tr");
-    campoSeleccionado.classList.remove("border");
-    campoSeleccionado.classList.remove("border-danger");
-    campoSeleccionado.classList.remove("border-2");
-    for (let i = 0; i < inputLinkLen; i++) {
-        let inputSeleccionado = document.getElementById(campo + inputLink[i]);
-        inputSeleccionado.classList.remove("text-primary");
-        inputSeleccionado.classList.remove("fw-bold");
+    
+    if (campoSeleccionado) {
+        campoSeleccionado.classList.remove("border", "border-danger", "border-2");
+        inputLink.forEach(tipo => {
+            let el = document.getElementById(campo + tipo);
+            if (el) el.classList.remove("text-primary", "fw-bold");
+        });
     }
 
-    columna.innerHTML = "";
-    columnaPhp.innerHTML = "";
+    if (columna) columna.innerHTML = "";
+    if (columnaPhp) columnaPhp.innerHTML = "";
+    if (columnaSql) columnaSql.innerHTML = "";
+
+    actualizarSqlFull();
+}
+
+function actualizarSqlFull() {
+    let tableName = document.getElementById("table_name") ? document.getElementById("table_name").value : "tabla";
+    let sqlTextArea = document.getElementById("sql_full");
+    if (!sqlTextArea) return;
+
+    // Obtener todos los campos que tienen contenido en su columna SQL
+    let camposSql = Array.from(document.querySelectorAll('[id$="_sql"]'))
+                         .filter(el => el.innerHTML.trim() !== "")
+                         .map(el => el.innerHTML.trim());
+
+    if (camposSql.length === 0) {
+        sqlTextArea.value = "";
+        return;
+    }
+
+    let fields = camposSql.join(", ");
+    let values = camposSql.map(c => ":" + c).join(", ");
+    
+    sqlTextArea.value = `INSERT INTO ${tableName} (${fields}) \nVALUES (${values});`;
+}
+
+function getColumnText(type) {
+    let text = "";
+    let selector = "";
+    
+    switch(type) {
+        case 'html': selector = '[id]:not([id$="_php"]):not([id$="_sql"]):not([id$="Tr"]):not([id^="db_"]):not([id="respuesta"]):not([id="sql_full"])'; break;
+        case 'php': selector = '[id$="_php"]'; break;
+        case 'sql': selector = '[id$="_sql"]'; break;
+    }
+    
+    if (selector) {
+        const elements = Array.from(document.querySelectorAll(selector))
+                              .filter(el => el.innerText.trim() !== "" && el.closest('#respuesta'));
+        
+        text = elements.map(el => el.innerText.trim()).join("\n");
+        text = text.replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+    }
+    return text;
+}
+
+function copyToClipboard(elementId) {
+    const el = document.getElementById(elementId);
+    if (!el) return;
+    let text = el.tagName === 'TEXTAREA' || el.tagName === 'INPUT' ? el.value : el.innerText;
+    
+    text = text.replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+
+    navigator.clipboard.writeText(text).then(() => {
+        const btn = event.target;
+        const originalText = btn.innerText;
+        btn.innerText = "¡Copiado!";
+        btn.classList.replace('btn-info', 'btn-success');
+        
+        setTimeout(() => {
+            btn.innerText = originalText;
+            btn.classList.replace('btn-success', 'btn-info');
+        }, 2000);
+    });
+}
+
+function copyColumn(type) {
+    let text = getColumnText(type);
+    if (text) {
+        navigator.clipboard.writeText(text).then(() => {
+            const btn = event.target;
+            const originalText = btn.innerText;
+            btn.innerText = "¡Copiado!";
+            btn.classList.replace('btn-outline-success', 'btn-success');
+            btn.classList.replace('btn-outline-danger', 'btn-success');
+            btn.classList.replace('btn-outline-info', 'btn-success');
+            
+            setTimeout(() => {
+                btn.innerText = originalText;
+                btn.classList.replace('btn-success', 'btn-outline-success');
+                btn.classList.replace('btn-success', 'btn-outline-danger');
+                btn.classList.replace('btn-success', 'btn-outline-info');
+            }, 2000);
+        });
+    }
+}
+
+function downloadColumn(type) {
+    let text = getColumnText(type);
+    if (type === 'sql') {
+        const sqlFull = document.getElementById("sql_full");
+        if (sqlFull && sqlFull.value) text = sqlFull.value;
+    }
+    
+    if (!text) return;
+
+    const tableName = document.getElementById("table_name").value || "archivo";
+    const filename = `${tableName}.${type === 'sql' ? 'sql' : type}`;
+    const blob = new Blob([text], { type: 'text/plain' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    
+    a.style.display = 'none';
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    window.URL.revokeObjectURL(url);
+    document.body.removeChild(a);
 }
