@@ -78,8 +78,8 @@ function selectElement(campo, tipo) {
     }
     
     columna.innerHTML = inputTag;
-    columnaPhp.innerHTML = `$${campo} = $_POST["${campo}"];`;
-    columnaSql.innerHTML = campo; // Guardamos el nombre del campo para el SQL
+    columnaPhp.textContent = `$${campo} = $_POST["${campo}"];`;
+    columnaSql.textContent = campo; // Guardamos el nombre del campo para el SQL
 
     actualizarSqlFull();
 }
